@@ -45,7 +45,10 @@ active and special workspaces plus pinned windows; a fullscreen window counts as
 full coverage. Floating windows can move without emitting events, so coverage is
 also re-checked every two seconds while the option is enabled. Native
 backends are stopped with SIGSTOP on their process group; the official bridge
-receives SIGUSR1/SIGUSR2 and uses the renderer's pause/play control.
+receives SIGUSR1/SIGUSR2 and uses the renderer's pause/play control. The first
+pause waits until the renderer has been presenting for four seconds: the scene
+renderer maps its surface before drawing, and stopping it then would freeze an
+empty frame. Resuming is always immediate.
 
 `audio.rs` identifies the wallpaper's PulseAudio/PipeWire streams by an
 application ID set in the renderer's environment and by verified process

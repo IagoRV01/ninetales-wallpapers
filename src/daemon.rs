@@ -27,6 +27,9 @@ use std::time::{Duration, Instant};
 const HEARTBEAT: Duration = Duration::from_secs(5);
 /// Moving or resizing a floating window emits no Hyprland event: re-check coverage.
 const COVER_CHECK: Duration = Duration::from_secs(2);
+/// A renderer can map its surface before drawing the scene. Stopping it that
+/// early freezes an empty frame, so the first pause waits until it has drawn.
+const SETTLE: Duration = Duration::from_secs(4);
 
 fn set_nonblocking(fd: RawFd) {
     unsafe {
@@ -127,6 +130,7 @@ pub struct Daemon {
     launch_source: String,
     paused: bool,
     ready: BTreeSet<String>,
+    ready_at: Option<Instant>,
     current: Option<String>,
     outputs: Vec<String>,
     title: String,
@@ -216,6 +220,7 @@ impl Daemon {
         }
         self.paused = false;
         self.ready.clear();
+        self.ready_at = None;
         self.state.2 = false;
         self.publish(true);
     }
@@ -376,7 +381,11 @@ impl Daemon {
         let battery = self.config.pause_battery && on_battery();
         let facts = Facts { screens, active: &active, covered: &covered, battery };
         let reason = pause_reason(&self.config, &self.outputs, &facts);
-        if !self.ready.is_empty() && reason.is_empty() == self.paused {
+        if !self.ready.is_empty() && self.ready_at.is_none() {
+            self.ready_at = Some(Instant::now());
+        }
+        // Resuming is always immediate; pausing waits until the renderer has drawn.
+        if !self.ready.is_empty() && reason.is_empty() == self.paused && (self.paused || self.settled()) {
             let pause = !reason.is_empty();
             let sent = unsafe {
                 if official {
@@ -390,7 +399,7 @@ impl Daemon {
             }
         }
         let status = if self.paused { "pausado" } else if self.ready.is_empty() { "cargando" } else { "activo" };
-        let detail = if reason.is_empty() { self.title.clone() } else { reason.to_string() };
+        let detail = if reason.is_empty() || !self.paused { self.title.clone() } else { reason.to_string() };
         self.set_state(status, detail, !self.ready.is_empty());
         if self.audio_dirty || self.audio.next_deadline().is_some() {
             let roots: HashSet<i32> = HashSet::from([pid]);
@@ -404,8 +413,19 @@ impl Daemon {
         }
     }
 
+    fn settled(&self) -> bool {
+        self.ready_at.is_some_and(|t| t.elapsed() >= SETTLE)
+    }
+
+    fn settling(&self) -> bool {
+        self.playback.is_some() && self.ready_at.is_some_and(|t| t.elapsed() < SETTLE + Duration::from_millis(100))
+    }
+
     fn next_wakeup(&self) -> Duration {
         let mut wait = HEARTBEAT;
+        if let Some(ready) = self.ready_at.filter(|_| self.settling()) {
+            wait = wait.min((ready + SETTLE).saturating_duration_since(Instant::now()) + Duration::from_millis(50));
+        }
         if self.playback.is_some() && self.ready.is_empty() {
             wait = Duration::from_secs(1);
         }
@@ -486,6 +506,7 @@ pub fn run() -> Result<()> {
         launch_source: "native".into(),
         paused: false,
         ready: BTreeSet::new(),
+        ready_at: None,
         current: None,
         outputs: Vec::new(),
         title: String::new(),
@@ -517,7 +538,7 @@ pub fn run() -> Result<()> {
             daemon.hypr_dirty = true;
         }
         let deadline = daemon.audio.next_deadline().is_some_and(|d| Instant::now() >= d);
-        let loading = daemon.playback.is_some() && daemon.ready.is_empty();
+        let loading = daemon.playback.is_some() && (daemon.ready.is_empty() || daemon.settling());
         if periodic || deadline || loading || daemon.config_dirty || daemon.hypr_dirty || daemon.audio_dirty || daemon.child_dirty {
             daemon.hypr_dirty = false;
             daemon.child_dirty = false;
