@@ -20,6 +20,8 @@ and the Caelestia integration remain compatible with 0.6.
   `xwininfo` and `ffmpeg` dependencies of that path.
 - New pause option for outputs covered by windows. Coverage is measured by area,
   so floating layouts work too (any window, half the screen or almost all of it).
+- The first pause waits until the renderer has drawn: stopping the scene renderer
+  as soon as it mapped its surface froze an empty frame (also affected 0.6).
 - Per-user installer, uninstaller and desktop repairs are subcommands; the
   binaries are self-contained, so the source folder is no longer needed.
 - Includes the unreleased 0.6.0a2/a3 fixes: the scene renderer's own automute is

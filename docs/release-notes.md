@@ -15,6 +15,8 @@ integration carry over unchanged.
   ~188 MB, with no GPU rendering. Videos use hardware decoding on the integrated
   GPU without a render pass.
 - **Pause under windows** stops the wallpaper while windows cover your outputs.
+  Coverage is measured by area, so it works with floating layouts too; choose
+  any window, half the screen or almost all of it. The paused frame stays visible.
 - The official-renderer bridge no longer encodes and decodes video.
 - Binaries are installed to `~/.local/bin`; the source folder can be removed.
 
