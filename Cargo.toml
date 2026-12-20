@@ -33,7 +33,7 @@ calloop = { version = "0.14", features = ["signals"] }
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop"] }
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client"] }
-x11rb = { version = "0.13", features = ["shm", "damage", "xfixes", "allow-unsafe-code"] }
+x11rb = { version = "0.13", features = ["shm", "damage", "xfixes"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
 slint = { version = "1.19", optional = true, default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts"] }
 rfd = { version = "0.15", optional = true, default-features = false, features = ["xdg-portal", "tokio"] }
