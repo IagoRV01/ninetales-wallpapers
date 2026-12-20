@@ -18,7 +18,8 @@ and the Caelestia integration remain compatible with 0.6.
 - The official-renderer bridge copies its private Xvfb screen with MIT-SHM into
   the Wayland buffers, removing the x264 encode/decode and the `xauth`,
   `xwininfo` and `ffmpeg` dependencies of that path.
-- New pause option for outputs covered by tiled or fullscreen windows.
+- New pause option for outputs covered by windows. Coverage is measured by area,
+  so floating layouts work too (any window, half the screen or almost all of it).
 - Per-user installer, uninstaller and desktop repairs are subcommands; the
   binaries are self-contained, so the source folder is no longer needed.
 - Includes the unreleased 0.6.0a2/a3 fixes: the scene renderer's own automute is

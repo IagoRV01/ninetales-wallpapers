@@ -33,8 +33,11 @@ compositor scales small media while compositing, through `wp_viewporter`.
 Scene and web projects still use the external
 [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) renderer,
 which dominates resource use for those wallpapers. The new **Pause under
-windows** option stops it (or any backend) while tiled or fullscreen windows
-cover every selected output, which is the largest GPU saving available.
+windows** option stops it (or any backend) while windows cover every selected
+output, which is the largest GPU saving available. It measures the area that
+windows of the visible workspaces hide (floating, tiled, pinned and special
+workspaces alike, excluding bars) and can require any window, half the screen
+or almost all of it. `ninetales-wallpapers doctor` shows the current coverage.
 
 ## Features
 
@@ -53,8 +56,8 @@ cover every selected output, which is the largest GPU saving available.
 - Official `wallpaper64.exe` through Proton and a private virtual display
   (experimental), with Steam-managed launching and cached Steam playtime display.
 - Automatic wallpaper-only muting while another application plays audio.
-- Pauses for manual control, fullscreen or maximized applications, covered
-  outputs, battery use and powered-off displays.
+- Pauses for manual control, fullscreen or maximized applications, outputs
+  covered by floating or tiled windows, battery use and powered-off displays.
 - An optional SDDM welcome theme with a personal profile picture.
 - Spanish, English, French and Portuguese interfaces.
 - Caelestia keeps its bars and widgets; its static wallpaper remains until the

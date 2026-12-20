@@ -214,5 +214,9 @@
   "Se necesita ffmpeg para reproducir vídeos.": "ffmpeg is required to play videos.",
   "También con ventanas maximizadas": "Also for maximized windows",
   "Todavía no has añadido carpetas.": "You have not added any folders yet.",
-  "Ventanas cubriendo el fondo": "Windows covering the wallpaper"
+  "Ventanas cubriendo el fondo": "Windows covering the wallpaper",
+  "Cualquier ventana": "Any window",
+  "Media pantalla": "Half the screen",
+  "Casi toda": "Almost all",
+  "Cuánto deben tapar las ventanas": "How much windows must cover"
 }

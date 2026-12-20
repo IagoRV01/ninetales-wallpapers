@@ -112,6 +112,11 @@ fn run() -> Result<i32> {
         "doctor" => {
             let config = Config::load();
             let libraries = library::steam_libraries();
+            let clients = ninetales_wallpapers::hypr::json("clients").unwrap_or_default();
+            let coverage: std::collections::BTreeMap<String, String> = ninetales_wallpapers::hypr::monitors()
+                .iter()
+                .map(|m| (m.name.clone(), format!("{:.0} %", ninetales_wallpapers::hypr::coverage(m, &clients) * 100.0)))
+                .collect();
             json(&serde_json::json!({
                 "version": core::VERSION,
                 "steam_integration": steam::info(&libraries),
@@ -122,6 +127,7 @@ fn run() -> Result<i32> {
                 "assets": library::find_assets(&config, &libraries),
                 "bibliotecas_steam": libraries,
                 "monitores": ninetales_wallpapers::hypr::monitors().iter().map(|m| m.name.clone()).collect::<Vec<_>>(),
+                "ventanas_encima": coverage,
                 "estado": core::status(),
             }))?;
         }

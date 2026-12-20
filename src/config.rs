@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 pub const FPS_CHOICES: [u32; 4] = [15, 24, 30, 60];
 pub const SCALING_CHOICES: [&str; 3] = ["fill", "fit", "stretch"];
+pub const COVERED_CHOICES: [u32; 3] = [0, 50, 90];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -22,6 +23,8 @@ pub struct Config {
     pub pause_battery: bool,
     /// Pause while tiled windows cover every selected output (largest GPU saving).
     pub pause_covered: bool,
+    /// Share of the output windows must hide to pause: 0 means any window.
+    pub covered_threshold: u32,
     pub autostart: bool,
     pub library_paths: Vec<String>,
     pub files: Vec<String>,
@@ -56,6 +59,7 @@ impl Default for Config {
             pause_fullscreen: true,
             pause_battery: false,
             pause_covered: false,
+            covered_threshold: 0,
             autostart: true,
             library_paths: vec![],
             files: vec![],

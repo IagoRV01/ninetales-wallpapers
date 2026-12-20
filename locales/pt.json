@@ -214,5 +214,9 @@
   "Se necesita ffmpeg para reproducir vídeos.": "O ffmpeg é necessário para reproduzir vídeos.",
   "También con ventanas maximizadas": "Também com janelas maximizadas",
   "Todavía no has añadido carpetas.": "Ainda não adicionou pastas.",
-  "Ventanas cubriendo el fondo": "Janelas a cobrir o fundo"
+  "Ventanas cubriendo el fondo": "Janelas a cobrir o fundo",
+  "Cualquier ventana": "Qualquer janela",
+  "Media pantalla": "Metade do ecrã",
+  "Casi toda": "Quase todo",
+  "Cuánto deben tapar las ventanas": "Quanto as janelas devem cobrir"
 }

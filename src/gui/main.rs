@@ -4,7 +4,7 @@
 slint::include_modules!();
 mod thumbs;
 
-use ninetales_wallpapers::config::Config;
+use ninetales_wallpapers::config::{Config, COVERED_CHOICES};
 use ninetales_wallpapers::core::{self, Runtime};
 use ninetales_wallpapers::i18n::{self, t, tf};
 use ninetales_wallpapers::library::{self, Wallpaper, WorkshopStatus};
@@ -415,6 +415,7 @@ impl Gui {
         w.set_sound(!c.muted);
         w.set_pause_fullscreen(c.pause_fullscreen);
         w.set_pause_covered(c.pause_covered);
+        w.set_covered_index(COVERED_CHOICES.iter().position(|t| *t == c.covered_threshold).unwrap_or(0) as i32);
         w.set_pause_battery(c.pause_battery);
         w.set_autostart(c.autostart);
         w.set_renderer_note(
@@ -432,6 +433,7 @@ impl Gui {
         let output = self.outputs.get(w.get_output_index().max(0) as usize).cloned().unwrap_or_else(|| "*".into());
         let (scaling, backend) = (SCALINGS[w.get_scaling_index().clamp(0, 2) as usize], BACKENDS[w.get_backend_index().clamp(0, 1) as usize]);
         let fps = FPS[w.get_fps_index().clamp(0, 3) as usize];
+        let threshold = COVERED_CHOICES[w.get_covered_index().clamp(0, 2) as usize];
         let (sound, fullscreen, covered, battery, autostart) =
             (w.get_sound(), w.get_pause_fullscreen(), w.get_pause_covered(), w.get_pause_battery(), w.get_autostart());
         match Config::update(|c| {
@@ -442,6 +444,7 @@ impl Gui {
             c.muted = !sound;
             c.pause_fullscreen = fullscreen;
             c.pause_covered = covered;
+            c.covered_threshold = threshold;
             c.pause_battery = battery;
             c.autostart = autostart;
         }) {
@@ -542,6 +545,7 @@ impl Gui {
         w.set_s_fullscreen(c.pause_fullscreen);
         w.set_s_battery(c.pause_battery);
         w.set_s_covered(c.pause_covered);
+        w.set_s_covered_index(COVERED_CHOICES.iter().position(|t| *t == c.covered_threshold).unwrap_or(0) as i32);
         w.set_s_tracking(c.steam_tracking);
         w.set_folders(string_model(&c.library_paths));
         w.set_has_renderer(core::renderer_path().is_some());
@@ -608,6 +612,7 @@ impl Gui {
         next.pause_fullscreen = w.get_s_fullscreen();
         next.pause_battery = w.get_s_battery();
         next.pause_covered = w.get_s_covered();
+        next.covered_threshold = COVERED_CHOICES[w.get_s_covered_index().clamp(0, 2) as usize];
         next.steam_tracking = w.get_s_tracking();
         next.login_avatar = self.avatar.clone();
         let playback_changed = next.backend != current.backend || next.fps != current.fps || next.scaling != current.scaling

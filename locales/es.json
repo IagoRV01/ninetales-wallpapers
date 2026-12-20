@@ -214,5 +214,9 @@
   "Se necesita ffmpeg para reproducir vídeos.": "Se necesita ffmpeg para reproducir vídeos.",
   "También con ventanas maximizadas": "También con ventanas maximizadas",
   "Todavía no has añadido carpetas.": "Todavía no has añadido carpetas.",
-  "Ventanas cubriendo el fondo": "Ventanas cubriendo el fondo"
+  "Ventanas cubriendo el fondo": "Ventanas cubriendo el fondo",
+  "Cualquier ventana": "Cualquier ventana",
+  "Media pantalla": "Media pantalla",
+  "Casi toda": "Casi toda",
+  "Cuánto deben tapar las ventanas": "Cuánto deben tapar las ventanas"
 }

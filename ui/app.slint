@@ -273,6 +273,7 @@ export component AppWindow inherits Window {
     in-out property <bool> sound;
     in-out property <bool> pause-fullscreen;
     in-out property <bool> pause-covered;
+    in-out property <int> covered-index;
     in-out property <bool> pause-battery;
     in-out property <bool> autostart;
     in property <string> renderer-note;
@@ -297,6 +298,7 @@ export component AppWindow inherits Window {
     in-out property <bool> s-fullscreen;
     in-out property <bool> s-battery;
     in-out property <bool> s-covered;
+    in-out property <int> s-covered-index;
     in-out property <bool> s-tracking;
     in property <string> steam-status;
     in property <bool> steam-configured;
@@ -584,6 +586,11 @@ export component AppWindow inherits Window {
                                 checked <=> root.pause-covered;
                                 toggled => { root.quick-changed(); }
                             }
+                            if root.pause-covered: Segmented {
+                                options: [T.tr("Cualquier ventana"), T.tr("Media pantalla"), T.tr("Casi toda")];
+                                current <=> root.covered-index;
+                                changed => { root.quick-changed(); }
+                            }
                             Toggle { text: T.tr("Pausar a pantalla completa"); checked <=> root.pause-fullscreen; toggled => { root.quick-changed(); } }
                             Toggle { text: T.tr("Ahorrar batería"); checked <=> root.pause-battery; toggled => { root.quick-changed(); } }
                             Toggle { text: T.tr("Recordar al iniciar"); checked <=> root.autostart; toggled => { root.quick-changed(); } }
@@ -680,6 +687,11 @@ export component AppWindow inherits Window {
                                         text: T.tr("Pausar con ventanas encima");
                                         hint: T.tr("Ahorra GPU cuando las ventanas tapan el fondo");
                                         checked <=> root.s-covered;
+                                    }
+                                    if root.s-covered: FieldLabel { text: T.tr("Cuánto deben tapar las ventanas"); }
+                                    if root.s-covered: Segmented {
+                                        options: [T.tr("Cualquier ventana"), T.tr("Media pantalla"), T.tr("Casi toda")];
+                                        current <=> root.s-covered-index;
                                     }
                                     Toggle { text: T.tr("Pausar a pantalla completa"); hint: T.tr("También con ventanas maximizadas"); checked <=> root.s-fullscreen; }
                                     Toggle { text: T.tr("Ahorrar batería"); checked <=> root.s-battery; }

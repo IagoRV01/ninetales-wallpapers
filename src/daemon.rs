@@ -25,6 +25,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 const HEARTBEAT: Duration = Duration::from_secs(5);
+/// Moving or resizing a floating window emits no Hyprland event: re-check coverage.
+const COVER_CHECK: Duration = Duration::from_secs(2);
 
 fn set_nonblocking(fd: RawFd) {
     unsafe {
@@ -78,7 +80,8 @@ pub fn on_battery() -> bool {
 pub struct Facts<'a> {
     pub screens: &'a [Monitor],
     pub active: &'a serde_json::Value,
-    pub covered: &'a [i64],
+    /// Share of each monitor's usable area hidden by windows (0–1), by name.
+    pub covered: &'a [(String, f64)],
     pub battery: bool,
 }
 
@@ -99,7 +102,11 @@ pub fn pause_reason(config: &Config, outputs: &[String], facts: &Facts) -> &'sta
             return "Aplicación maximizada o a pantalla completa";
         }
     }
-    if config.pause_covered && !selected.is_empty() && selected.iter().all(|s| facts.covered.contains(&s.workspace)) {
+    let hidden = |monitor: &Monitor| {
+        let share = facts.covered.iter().find(|(name, _)| name == &monitor.name).map_or(0.0, |(_, share)| *share);
+        if config.covered_threshold == 0 { share > 0.0 } else { share * 100.0 >= config.covered_threshold as f64 - 1e-6 }
+    };
+    if config.pause_covered && !selected.is_empty() && selected.iter().all(|s| hidden(s)) {
         return "Ventanas cubriendo el fondo";
     }
     ""
@@ -362,7 +369,10 @@ impl Daemon {
             }
         }
         let active = hypr::json("activewindow").unwrap_or(serde_json::Value::Null);
-        let covered = if self.config.pause_covered { hypr::json("clients").map(|c| hypr::covered_workspaces(&c)).unwrap_or_default() } else { Vec::new() };
+        let covered: Vec<(String, f64)> = match self.config.pause_covered.then(|| hypr::json("clients")).flatten() {
+            Some(clients) => screens.iter().filter(|s| self.outputs.contains(&s.name)).map(|s| (s.name.clone(), hypr::coverage(s, &clients))).collect(),
+            None => Vec::new(),
+        };
         let battery = self.config.pause_battery && on_battery();
         let facts = Facts { screens, active: &active, covered: &covered, battery };
         let reason = pause_reason(&self.config, &self.outputs, &facts);
@@ -398,6 +408,9 @@ impl Daemon {
         let mut wait = HEARTBEAT;
         if self.playback.is_some() && self.ready.is_empty() {
             wait = Duration::from_secs(1);
+        }
+        if self.playback.is_some() && self.config.pause_covered {
+            wait = wait.min(COVER_CHECK);
         }
         if let Some(deadline) = self.audio.next_deadline() {
             wait = wait.min(deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(20));
@@ -491,12 +504,17 @@ pub fn run() -> Result<()> {
         published: None,
     };
     let mut last_periodic = Instant::now();
+    let mut last_cover = Instant::now();
     daemon.evaluate(true);
     while daemon.running {
         event_loop.dispatch(Some(daemon.next_wakeup()), &mut daemon)?;
         let periodic = last_periodic.elapsed() >= HEARTBEAT;
         if periodic {
             last_periodic = Instant::now();
+        }
+        if daemon.playback.is_some() && daemon.config.pause_covered && last_cover.elapsed() >= COVER_CHECK {
+            last_cover = Instant::now();
+            daemon.hypr_dirty = true;
         }
         let deadline = daemon.audio.next_deadline().is_some_and(|d| Instant::now() >= d);
         let loading = daemon.playback.is_some() && daemon.ready.is_empty();
@@ -523,7 +541,8 @@ mod tests {
     use serde_json::json;
 
     fn monitor(id: i64, name: &str, workspace: i64, dpms: bool) -> Monitor {
-        Monitor { id, name: name.into(), width: 1920, height: 1080, scale: 1.0, dpms, workspace }
+        Monitor { id, name: name.into(), width: 1920, height: 1080, scale: 1.0, dpms, workspace, special: 0, x: 0.0, y: 0.0,
+                  transform: 0, reserved: [0.0; 4] }
     }
 
     #[test]
@@ -532,7 +551,8 @@ mod tests {
         let screens = [monitor(0, "eDP-1", 1, true), monitor(1, "HDMI-A-1", 2, true)];
         let outputs = vec!["eDP-1".to_string()];
         let active = json!({"fullscreen": 1, "monitor": 0});
-        let facts = Facts { screens: &screens, active: &active, covered: &[1], battery: true };
+        let covered = [("eDP-1".to_string(), 0.4)];
+        let facts = Facts { screens: &screens, active: &active, covered: &covered, battery: true };
         assert_eq!(pause_reason(&config, &outputs, &facts), "Aplicación maximizada o a pantalla completa");
         config.pause_battery = true;
         assert_eq!(pause_reason(&config, &outputs, &facts), "Pausado para ahorrar batería");
@@ -541,8 +561,11 @@ mod tests {
 
         let config = Config { pause_fullscreen: false, pause_covered: true, ..Config::default() };
         assert_eq!(pause_reason(&config, &outputs, &facts), "Ventanas cubriendo el fondo");
+        let half = Config { covered_threshold: 50, ..config.clone() };
+        assert_eq!(pause_reason(&half, &outputs, &facts), "", "40 % does not reach half");
         let other = json!({"fullscreen": 2, "monitor": 1});
-        let facts = Facts { screens: &screens, active: &other, covered: &[2], battery: false };
+        let elsewhere = [("HDMI-A-1".to_string(), 1.0)];
+        let facts = Facts { screens: &screens, active: &other, covered: &elsewhere, battery: false };
         assert_eq!(pause_reason(&Config::default(), &outputs, &facts), "");
     }
 

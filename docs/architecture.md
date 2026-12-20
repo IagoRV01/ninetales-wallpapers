@@ -38,8 +38,12 @@ release's supervisor, including the Python one, is replaced gracefully the next
 time a wallpaper is applied.
 
 Pause reasons, in priority order: manual, battery, all selected displays off,
-a maximized or fullscreen window on a selected output, and (optional) every
-selected output's active workspace holding a tiled or fullscreen window. Native
+a maximized or fullscreen window on a selected output, and (optional) windows
+covering every selected output. Coverage is the share of the output's usable
+area (minus reserved bar space) hidden by the union of window rectangles on its
+active and special workspaces plus pinned windows; a fullscreen window counts as
+full coverage. Floating windows can move without emitting events, so coverage is
+also re-checked every two seconds while the option is enabled. Native
 backends are stopped with SIGSTOP on their process group; the official bridge
 receives SIGUSR1/SIGUSR2 and uses the renderer's pause/play control.
 
