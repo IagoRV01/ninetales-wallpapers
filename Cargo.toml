@@ -1,0 +1,50 @@
+[package]
+name = "ninetales-wallpapers"
+version = "0.7.0-alpha.1"
+edition = "2021"
+rust-version = "1.82"
+authors = ["IagoRV01"]
+description = "Wallpaper library and low-overhead playback supervisor for Hyprland with Caelestia"
+license = "MIT"
+repository = "https://github.com/IagoRV01/ninetales-wallpapers"
+default-run = "ninetales-wallpapers"
+
+[features]
+default = ["gui"]
+gui = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:tokio"]
+
+[[bin]]
+name = "ninetales-wallpapers"
+path = "src/main.rs"
+
+[[bin]]
+name = "ninetales-wallpapers-gui"
+path = "src/gui/main.rs"
+required-features = ["gui"]
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+lexopt = "0.3"
+libc = "0.2"
+sha2 = "0.10"
+calloop = { version = "0.14", features = ["signals"] }
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
+x11rb = { version = "0.13", features = ["shm", "damage", "xfixes", "allow-unsafe-code"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
+slint = { version = "1.19", optional = true, default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts"] }
+rfd = { version = "0.15", optional = true, default-features = false, features = ["xdg-portal", "tokio"] }
+tokio = { version = "1", optional = true, default-features = false, features = ["rt"] }
+
+[build-dependencies]
+slint-build = { version = "1.19", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,21 +1,24 @@
 # Experimental official renderer through Proton
 
 This option invokes the Windows `wallpaper64.exe` from your own Steam installation.
-It is not an official Linux port. The bridge has unit coverage and its stream has
-been decoded successfully through Qt Multimedia, and a complete live-desktop run with
-the Snowpoint City - Eevee scene has now been verified on the development system. A successful dependency check is
-not a successful playback test.
+It is not an official Linux port. The 0.6 bridge was verified in a complete
+live-desktop run with the Snowpoint City - Eevee scene on the development system.
+The 0.7 Rust bridge keeps the same launch sequence but replaces the capture path;
+it has unit coverage and has not yet been verified in a live official session.
+A successful dependency check is not a successful playback test.
 
 ## Setup
 
 1. Install Steam and purchase / install Wallpaper Engine. Let all downloads finish.
 2. Install Proton Experimental from Steam's Tools library. Start Wallpaper Engine
    through Steam once so its Windows prerequisites and prefix can be initialized.
-3. On Mint / Ubuntu, install the capture dependencies:
+3. On Mint / Ubuntu, install the virtual display:
 
    ```bash
-   sudo apt-get --no-remove --no-install-recommends install xvfb xauth x11-utils ffmpeg
+   sudo apt-get --no-remove --no-install-recommends install xvfb
    ```
+
+   `xauth`, `x11-utils` and `ffmpeg` are no longer needed by the bridge.
 
 4. Close and reopen Ninetales Wallpapers after updating its code. Run
    `ninetales-wallpapers doctor` and check `motor_oficial` for executable paths.
@@ -41,12 +44,16 @@ the executable `proton` script, not its directory. Restart playback after editin
   The bridge removes the Wayland display variable from its Windows environment.
 - Proton starts the installed renderer. Its documented `openWallpaper` control
   opens a uniquely named, borderless window at the selected output resolution.
-- FFmpeg captures the dedicated virtual viewport, including Wine-rendered child windows. One H.264 encoder writes independent
-  MPEG-TS FIFOs for each selected output. Qt Multimedia decodes those streams into
-  Quickshell Wayland background surfaces. The user's desktop is never captured.
-- Readiness is reported only when a video frame arrives. Caelestia keeps its static
+- The bridge finds that window and checks for black frames through its own X11
+  connection, saving `official-window.png` / `official-display.png` diagnostics.
+- The native player copies the dedicated virtual viewport (including
+  Wine-rendered child windows) with MIT-SHM directly into the shared memory of its
+  Wayland background buffers, only when X DAMAGE reports a change. Nothing is
+  encoded or decoded, and selected outputs share one buffer set. The user's
+  desktop is never captured.
+- Readiness is reported only when the compositor has presented a frame. Caelestia keeps its static
   wallpaper until that report, and returns on timeout or failure.
-- Pause sends the official pause/play control and pauses/resumes the capture.
+- Pause sends the official pause/play control and stops/continues the player.
   Shutdown stops children and addresses Wine's server only for the private prefix.
 
 See the upstream [command line documentation](https://help.wallpaperengine.io/en/functionality/cli.html)
@@ -55,7 +62,7 @@ for the renderer control interface.
 ## Current limits
 
 - Xvfb uses WineD3D rather than assuming Vulkan support. Rendering can fall back to
-  software. Software H.264 encoding adds latency, CPU use and a small quality loss.
+  software.
 - Capture is capped at 30 FPS even if the GUI requests 60 FPS.
 - Selected outputs mirror the same content; independent per-monitor projects and
   pointer interaction are not implemented.

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.7.0-alpha.1 — 2026-12-20
+
+Complete rewrite in Rust. Configuration, runtime state, the Steam launch option
+and the Caelestia integration remain compatible with 0.6.
+
+- New interface built with Slint and rendered in software (no GPU context):
+  type filters with counts, virtualised grid with lazily loaded, disk-cached
+  thumbnails (frames extracted for videos without a preview), an inspector with
+  a large preview, live memory/CPU of the running wallpaper, quick controls that
+  apply immediately, a reorganised settings panel and non-blocking notifications.
+- Event-driven supervisor: inotify, Hyprland's event socket and `pactl subscribe`
+  replace 0.5-second polling and three `hyprctl` processes per tick.
+- Native Wayland player replaces Quickshell / Qt Multimedia: images are composed
+  once into shared memory, GIFs are decoded in-process, videos use ffmpeg with
+  VA-API on the integrated GPU, and the compositor scales via `wp_viewporter`.
+- The official-renderer bridge copies its private Xvfb screen with MIT-SHM into
+  the Wayland buffers, removing the x264 encode/decode and the `xauth`,
+  `xwininfo` and `ffmpeg` dependencies of that path.
+- New pause option for outputs covered by tiled or fullscreen windows.
+- Per-user installer, uninstaller and desktop repairs are subcommands; the
+  binaries are self-contained, so the source folder is no longer needed.
+- Includes the unreleased 0.6.0a2/a3 fixes: the scene renderer's own automute is
+  disabled and audible scenes use unity gain; RustDesk and communication streams
+  no longer trigger automatic muting; Sound is honoured when playback starts;
+  maximized windows count for the fullscreen pause; animated GIF covers decode.
+- Python, PyGObject, GTK, Quickshell and Qt Multimedia are no longer required.
+
 ## 0.6.0a1 — 2026-10-27
 
 - Mute wallpaper playback while another application has audible audio streams;

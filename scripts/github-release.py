@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a source prerelease and point the previous release at its replacement."""
+"""Publish a prerelease (binaries and source) and point the previous release at its replacement."""
 from __future__ import annotations
 
 import argparse
@@ -25,10 +25,10 @@ def publish(repo, tag):
     existing = next((r for r in releases if r['tagName'] == tag), None)
     notes = ROOT / 'docs/release-notes.md'
     version = tag.removeprefix('v')
-    assets = [ROOT / 'dist' / ('ninetales-wallpapers-' + version + suffix) for suffix in ('.tar.gz', '.zip')]
+    assets = [ROOT / 'dist' / ('ninetales-wallpapers-' + version + suffix) for suffix in ('-x86_64-linux.tar.gz', '.tar.gz')]
     assets.append(ROOT / 'dist/SHA256SUMS')
     if any(not p.is_file() for p in assets):
-        raise ValueError('Build the versioned source archives before publishing.')
+        raise ValueError('Run scripts/build-release.sh before publishing.')
     if existing:
         gh('release', 'edit', tag, '--repo', repo, '--draft=false', '--prerelease',
            '--title', 'Ninetales Wallpapers ' + tag, '--notes-file', str(notes))
@@ -46,7 +46,7 @@ def publish(repo, tag):
             begin = body.index(start)
             finish = body.index(end, begin) + len(end)
             body = (body[:begin] + body[finish:]).strip()
-        notice = f'{start}\n> Replaced by [{tag}]({url}). Use the newer prerelease for automatic audio muting and the personal SDDM login screen.\n{end}\n\n'
+        notice = f'{start}\n> Replaced by [{tag}]({url}). The newer prerelease is the Rust rewrite with a new interface and lower memory and GPU use.\n{end}\n\n'
         with tempfile.TemporaryDirectory(prefix='nw-release-notes-') as temporary:
             file = Path(temporary) / 'previous.md'
             file.write_text(notice + body)

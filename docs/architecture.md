@@ -1,91 +1,127 @@
 # Architecture
 
-`core.py` owns atomic configuration, Steam KeyValues parsing, library discovery,
-validated project metadata, backend command construction and supervisor startup.
-Metadata paths must stay within the project directory, including resolved
-symlinks. Subprocess commands use argument arrays rather than shell interpolation.
+Two binaries are built from one Rust crate:
 
-`gui.py` is a GTK 3 library browser. A worker scans the library every five seconds.
-Metadata revisions avoid replacing the gallery on every poll. Steam handles actual
-Workshop downloads; the GUI observes completed content and queue metadata.
+- `ninetales-wallpapers`: command line, session supervisor (`daemon`), native
+  Wayland player (`player`), official-renderer bridge (`bridge`,
+  `steam-supervise`), Steam launch option (`steam-wrapper`), standalone Steam
+  launcher (`steam-launch`) and the per-user installer.
+- `ninetales-wallpapers-gui`: the library window. It never links into the
+  supervisor or player, so those long-running processes stay small.
 
-`daemon.py` holds a user-state lock and supervises one selected playback backend.
-It watches the owning Hyprland instance, output changes, optional pause conditions
-and changes to Caelestia's selected static wallpaper. Configuration changes restart
-playback; pause changes do not. An unsuccessful player is not restarted in a loop.
-Upgrades gracefully replace an older supervisor when the application next applies
-a wallpaper in the same session.
+Every subprocess uses an argument vector, never a shell. Configuration
+(`config.json`) and runtime state (`runtime.json`) keep the 0.6 JSON format, so
+upgrades, Caelestia's patched background and the Steam launch option keep working.
 
-`audio.py` monitors sink-input state with `pactl --format=json`. Renderer
-PulseAudio/PipeWire properties and verified process ancestry identify owned
-streams. Only those streams are muted when other audible playback is present;
-the supervisor restores only streams it actually changed, matching their client,
-PID and object serial so reused sink-input indices are not unmuted accidentally.
-It preserves manual muting, reports audio-server/control errors, and never
-restarts the wallpaper for automatic audio changes.
+## Modules
 
-`login.py` prepares private, self-contained SDDM bundles from validated library
-metadata. Scenes/web projects export their preview; images/GIFs/videos are
-copied, videos receive a poster, and profile pictures are decoded and cropped to
-transparent circular PNGs. No user paths or artwork are added to source releases.
-`integrations/sddm/theme` contains the original Qt 5 QML theme. Its production
-adapter delegates authentication and session choice to SDDM; it does not store
-credentials. The optional administrator installer verifies the bundle manifest,
-backs up the previous theme and snippet, installs readable assets, and provides
-rollback without restarting the display manager. `scripts/test-login.py` tests
-the installed SDDM's real theme context and then exercises login failure/session
-selection with a synthetic backend in offscreen mode.
+`library.rs` discovers Steam libraries (`vdf.rs` reads KeyValues as data),
+Workshop and bundled projects and local media. Metadata paths must stay within
+the project directory, including through symlinks. `library_signature` hashes
+directory listings and modification times without parsing any JSON; the GUI
+rescans only when it changes. `workshop_status` reads Steam's manifests and the
+tail of its Workshop log; partial downloads are never wallpapers.
 
-Native media uses `player/shell.qml` and `MediaWallpaper.qml`. Scene and web projects
-use an external linux-wallpaperengine installation. `proton.py` discovers the
-Windows renderer / Proton and constructs commands; `proton_bridge.py` implements
-the private-display capture path described in [proton.md](proton.md).
-`steam_integration.py` requests a genuine Steam launch, correlates the wrapper's
-acknowledgement with a random short-lived request ID, and relays frame readiness
-and pause / shutdown signals. The wrapper executes the detected official renderer;
-it does not execute arbitrary command strings supplied by project metadata.
+`config.rs` parses tolerantly: a malformed field falls back to its default
+without discarding the others, and unknown keys are preserved.
 
-`i18n.py` loads one of four complete JSON catalogs. The UI uses Spanish message
-IDs and named placeholders. Settings persist the language or use the system locale;
-rebuilding the window applies a new language immediately. Error and supervisor
-templates are localized when shown, while technical renderer logs stay unchanged.
+`daemon.rs` holds a user-state lock and supervises one backend. It sleeps in a
+calloop event loop woken by inotify (configuration and Caelestia's wallpaper
+path), Hyprland's event socket (window, workspace, fullscreen and monitor
+events), `pactl subscribe` (audio stream changes) and the child's output. A
+five-second heartbeat covers conditions without events (battery, DPMS) and
+refreshes `runtime.json`, which is otherwise written only when its content
+changes. Hyprland is queried over its request socket (`hypr.rs`) instead of
+spawning `hyprctl`. Playback-relevant configuration changes restart the child;
+pause changes do not. A failed player is not restarted in a loop. A previous
+release's supervisor, including the Python one, is replaced gracefully the next
+time a wallpaper is applied.
 
-Caelestia's patched background reads a runtime heartbeat and ready-output list.
-It makes only the wallpaper surface transparent after a player is ready for that
-output. A stale heartbeat restores the static wallpaper within 15 seconds. Shell
-widgets and borders remain part of Caelestia. Interactive pointer forwarding is
-not supplied by the Proton bridge.
+Pause reasons, in priority order: manual, battery, all selected displays off,
+a maximized or fullscreen window on a selected output, and (optional) every
+selected output's active workspace holding a tiled or fullscreen window. Native
+backends are stopped with SIGSTOP on their process group; the official bridge
+receives SIGUSR1/SIGUSR2 and uses the renderer's pause/play control.
+
+`audio.rs` identifies the wallpaper's PulseAudio/PipeWire streams by an
+application ID set in the renderer's environment and by verified process
+ancestry. Only those streams are muted while another stream is audible
+(notification, communication, muted, corked, zero-volume and RustDesk transport
+streams excepted), with a one-second release delay. It restores only streams it
+changed, matching client, PID and object serial, preserves manual mutes and
+honours the Sound setting once per new playback even if the server restored an
+earlier automatic mute.
+
+## Native player
+
+`player.rs` creates one `wlr-layer-shell` background surface per selected output
+(namespace `ninetales-wallpaper`, empty input region, no exclusive zone) and
+feeds it XRGB8888 buffers from `memfd` shared memory. `frames.rs` computes a
+layout that never upscales: the buffer is at most the output's pixel size and
+`wp_viewporter` lets the compositor scale and crop it while compositing.
+
+- Images are decoded and composed once; the decoded image is then dropped and
+  the process idles until it is stopped.
+- GIFs are decoded frame by frame in a worker thread (no frame cache) and paced
+  by their own delays, capped by the configured frame rate.
+- Videos are decoded by ffmpeg. The integrated GPU's render node is chosen for
+  VA-API (a discrete GPU is not woken); VPP scales and converts to BGRX on the
+  GPU and a single download goes through a pipe into a free buffer slot. If the
+  hardware path produces no frame, software decoding is used instead. Frame rate
+  is capped by the configuration.
+- `--x11 DISPLAY` mirrors the bridge's private Xvfb screen: MIT-SHM 1.2 attaches
+  the same memfd that backs the Wayland buffers, so `ShmGetImage` writes where the
+  compositor reads. X DAMAGE skips unchanged frames.
+
+Each stream has three slots tracked through `wl_buffer.release`; outputs with the
+same size share one stream. Readiness (`NW_READY:<output>`) is printed after the
+compositor's first frame callback.
+
+## Official renderer
+
+`proton.rs` discovers the Windows renderer and Proton and builds commands.
+`bridge.rs` seeds a private prefix (copying DOS drive links as links), starts
+Xvfb with a private cookie, launches the renderer, opens the selected project in
+a uniquely named borderless window found through x11rb, rejects black output,
+then starts the player in X11 mode. `steam.rs` requests a genuine Steam launch,
+correlates the wrapper's acknowledgement with a random short-lived request ID
+and relays readiness, pause and shutdown. Without a pending request the wrapper
+executes Steam's original command unchanged.
+
+## Interface
+
+The GUI uses Slint with its software renderer: no GL/Vulkan context is created.
+The grid is a virtualised list of rows; only visible rows are built.
+Thumbnails are decoded on a worker thread (most recent requests first), cached
+on disk as 320×180 PNGs and kept in a 72-entry in-memory LRU. Videos without a
+preview get a frame extracted by ffmpeg. Long operations (apply, stop, login
+bundles, file dialogs through xdg-desktop-portal) run on threads and report back
+to the UI thread. The window polls `runtime.json` once per second and the
+renderer's process tree every two seconds for the memory/CPU readout. Strings
+come from the four JSON catalogs in `locales/`, keyed by Spanish message IDs.
+
+## Login screen
+
+`login.rs` prepares private, self-contained SDDM bundles: images and GIFs are
+copied, videos receive an ffmpeg poster, scenes export their preview, and the
+profile picture is decoded and cropped to a transparent circular PNG. The theme
+QML and its installer are embedded in the binary. `integrations/sddm/install.py`
+runs as root only through the explicit `sudo sh …/install.sh`, verifies the
+bundle manifest, backs up the previous theme and provides rollback.
 
 ## Community renderer geometry patch
 
 Some scene models declare full-resolution dimensions while the first sampled
-texture is a lower-resolution effect mask. Upstream `CImage::getSize()` could use
-that texture's size, rendering an animated patch in the middle of the wallpaper.
-`patch-renderer.py` prioritizes explicit object dimensions, then positive declared
-model dimensions when autosizing is disabled, then texture dimensions. Six C++
-assertions exercise the helper. Fresh builds patch source before compilation;
-existing builds compile the affected object and link a replacement shared library
-before atomically swapping it into place. Restart playback to load the new library.
+texture is a lower-resolution effect mask. `patch-renderer.py` (used by
+`install-renderer.sh`, both embedded and written to
+`~/.local/share/ninetales-wallpapers/tools/` at install time) prioritizes
+explicit object dimensions, then declared model dimensions, then texture
+dimensions. Restart playback to load a rebuilt library.
 
 ## Boundaries
 
 The project does not authenticate to Steam, bypass ownership, scrape Workshop or
 redistribute renderer assets. It does not replace the display manager or login
-session, or change OS package sources. The optional SDDM theme is activated only
-by its separate administrator installer. That installer and the dependency/build
-helper can install distribution dependencies.
-Source release archives use an explicit allowlist and contain no user state.
-
-## Official startup validation
-
-The bridge resolves packaged executable layouts into a private runtime folder so
-resource lookup matches the installed assets. Main startup and short IPC controls
-use different Proton verbs (`run` and `runinprefix`). Native capture tools receive
-a clean library environment, while Wine keeps its own runtime environment.
-
-Startup saves diagnostics of the renderer window and its dedicated virtual screen.
-It rejects black wallpaper output even if a crash dialog is visible on that private
-screen. Capture includes the dedicated viewport's child windows, and readiness is
-forwarded after actual decoded frames. Display credentials and FIFOs are removed
-only after process shutdown. This path was validated with one live official scene;
-it is still an experimental backend with project-dependent compatibility.
+session, or change OS package sources. The SDDM theme is activated only by its
+separate administrator installer; it and the renderer build helper can install
+distribution packages.

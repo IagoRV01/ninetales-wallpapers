@@ -14,3 +14,6 @@ apt-plan.txt
 *.pkg
 *.acf
 *.reg
+
+# Rust build output
+target/

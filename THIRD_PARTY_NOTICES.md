@@ -11,10 +11,17 @@ licenses. Consult their upstream license files for exact terms.
   software. Users must obtain their own legitimate installation and content.
 - [Proton](https://github.com/ValveSoftware/Proton), Wine and their bundled components:
   installed through Steam / compatibility tools, not bundled by this project.
-- [GTK](https://www.gtk.org/), [PyGObject](https://pygobject.gnome.org/),
-  [Qt](https://www.qt.io/), [Quickshell](https://quickshell.org/),
-  [FFmpeg](https://ffmpeg.org/), X.Org, Hyprland and Caelestia are independent projects.
-  Their libraries, utilities and licenses are supplied by the user's installation.
+- [Slint](https://slint.dev): the interface toolkit, used under the Slint
+  Royalty-free Desktop, Mobile, and Web Applications License; its attribution is
+  shown in Settings → About. Release binaries statically include Slint and other
+  Rust crates (see `Cargo.lock`), each under its own license, predominantly MIT /
+  Apache-2.0.
+- [FFmpeg](https://ffmpeg.org/), Xvfb / X.Org, PulseAudio / PipeWire tools,
+  Hyprland, Caelestia, the Rubik font and Material Symbols are independent
+  projects. Their programs, fonts and licenses are supplied by the user's
+  installation and are not bundled.
+- The optional SDDM theme runs in SDDM's Qt 5 QML environment and the optional
+  Caelestia icon module builds against the user's Qt; Qt is not bundled.
 - Community wallpaper content retains its authors' rights and is not included.
 - A personal installation can reuse a local Ninetales sprite sourced from
   [PMDCollab SpriteCollab](https://github.com/PMDCollab/SpriteCollab). No sprite is

@@ -16,7 +16,7 @@ the shared library and adds one import to the shell. Existing files are backed u
 The source and module definition are distributed; generated binaries are not.
 
 ```bash
-python3 scripts/repair-desktop.py
+ninetales-wallpapers repair-desktop
 ```
 
 The SDK is read from `NW_QT_PREFIX` or the existing
@@ -26,5 +26,5 @@ display server is restarted. The helper can repair Steam alone without building
 the icon extension:
 
 ```bash
-python3 scripts/repair-desktop.py --steam-only
+ninetales-wallpapers repair-desktop --steam-only
 ```

@@ -1,4 +1,4 @@
-name: Source release
+name: Release
 on:
   push:
     tags: ['v*']
@@ -9,16 +9,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python3 -m unittest discover -s tests -v
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get --yes --no-install-recommends install libfontconfig-dev libxkbcommon-dev
+      - run: cargo test --locked --no-default-features
       - name: Verify version and build
         run: |
-          version=$(python3 -c 'from ninetales_wallpapers import __version__; print(__version__)')
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           test "$GITHUB_REF_NAME" = "v$version"
-          python3 scripts/build-release.py
-      - name: Publish source prerelease and update previous release
+          bash scripts/build-release.sh
+      - name: Publish prerelease and update previous release
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/github-release.py "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"

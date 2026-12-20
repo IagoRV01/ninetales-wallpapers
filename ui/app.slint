@@ -1,0 +1,817 @@
+import { ComboBox, LineEdit, ListView, ScrollView, TextEdit, Spinner, AboutSlint } from "std-widgets.slint";
+import { Theme, T, Icon, IconButton, PrimaryButton, Chip, Toggle, Segmented, FieldLabel, SectionTitle } from "theme.slint";
+export { T }
+
+export struct Card {
+    index: int,
+    title: string,
+    kind: string,
+    kind-label: string,
+    source: string,
+    thumb: image,
+    has-thumb: bool,
+    active: bool,
+}
+
+export struct CardRow {
+    cards: [Card],
+}
+
+export struct Filter {
+    key: string,
+    label: string,
+    glyph: string,
+    count: int,
+}
+
+component KindBadge inherits Rectangle {
+    in property <string> kind;
+    in property <string> label;
+    height: 22px;
+    width: badge.preferred-width;
+    border-radius: 11px;
+    background: #0e0d16cc;
+    badge := HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 9px;
+        spacing: 4px;
+        Icon {
+            font-size: 14px;
+            color: Theme.ice;
+            glyph: kind == "scene" ? "\u{e71c}" : kind == "video" ? "\u{e02c}" : kind == "web" ? "\u{e894}" : kind == "gif" ? "\u{e908}" : "\u{e3f4}";
+        }
+        Text { text: root.label; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
+component CardView inherits Rectangle {
+    in property <Card> card;
+    in property <bool> selected;
+    callback clicked();
+    callback activated();
+    border-radius: Theme.radius;
+    background: selected ? Theme.raised : (touch.has-hover ? Theme.card-hover : Theme.card);
+    border-width: selected ? 2px : 1px;
+    border-color: selected ? Theme.lavender : (touch.has-hover ? Theme.border-strong : Theme.border);
+    animate background, border-color { duration: 120ms; }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+        Rectangle {
+            height: (root.width - 16px) * 9 / 16;
+            border-radius: 10px;
+            clip: true;
+            background: Theme.surface;
+            if card.has-thumb: Image {
+                width: 100%;
+                height: 100%;
+                source: card.thumb;
+                image-fit: cover;
+            }
+            if !card.has-thumb: Icon {
+                glyph: "\u{e1bc}";
+                font-size: 34px;
+                color: Theme.text-3;
+            }
+            KindBadge {
+                x: 8px;
+                y: 8px;
+                kind: card.kind;
+                label: card.kind-label;
+            }
+            if card.active: Rectangle {
+                x: parent.width - self.width - 8px;
+                y: 8px;
+                height: 22px;
+                width: 26px;
+                border-radius: 11px;
+                background: Theme.success;
+                Icon { glyph: "\u{e037}"; font-size: 16px; color: Theme.on-accent; }
+            }
+        }
+        VerticalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            padding-bottom: 2px;
+            spacing: 2px;
+            Text {
+                text: card.title;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: card.source;
+                color: Theme.text-3;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        double-clicked => { root.activated(); }
+    }
+}
+
+component Panel inherits Rectangle {
+    background: Theme.surface;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Theme.border;
+}
+
+component StatusCard inherits Rectangle {
+    in property <string> state;
+    in property <string> title;
+    in property <string> detail;
+    in property <string> usage;
+    in property <string> pause-label;
+    in property <bool> can-pause;
+    callback toggle-pause();
+    callback stop();
+    property <color> tone: state == "activo" ? Theme.success : state == "pausado" ? Theme.warning : state == "cargando" ? Theme.ice : state == "error" ? Theme.danger : Theme.text-3;
+    border-radius: Theme.radius;
+    background: Theme.surface-2;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 5px;
+                background: root.tone;
+            }
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if state == "cargando": Spinner { indeterminate: true; width: 18px; height: 18px; }
+        }
+        if detail != "": Text {
+            text: root.detail;
+            color: Theme.text-2;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        if usage != "": HorizontalLayout {
+            spacing: 6px;
+            Icon { glyph: "\u{e322}"; font-size: 16px; color: Theme.text-3; }
+            Text { text: root.usage; color: Theme.text-3; font-size: 11px; vertical-alignment: center; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            IconButton {
+                horizontal-stretch: 1;
+                glyph: root.pause-label == T.tr("Reanudar") ? "\u{e037}" : "\u{e034}";
+                label: root.pause-label;
+                enabled: root.can-pause;
+                clicked => { root.toggle-pause(); }
+            }
+            IconButton {
+                horizontal-stretch: 1;
+                glyph: "\u{e1bc}";
+                label: T.tr("Fondo estático");
+                clicked => { root.stop(); }
+            }
+        }
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 40px;
+    border-radius: 10px;
+    background: active ? Theme.raised : (touch.has-hover ? Theme.card : transparent);
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 10px;
+        alignment: start;
+        Icon { glyph: root.glyph; font-size: 19px; color: active ? Theme.ice : Theme.text-2; }
+        Text { text: root.text; color: active ? Theme.text : Theme.text-2; font-size: 13px; font-weight: active ? 700 : 500; vertical-alignment: center; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SettingsGroup inherits Rectangle {
+    background: Theme.surface-2;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        @children
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Ninetales Wallpapers";
+    icon: @image-url("icon.png");
+    preferred-width: 1240px;
+    preferred-height: 800px;
+    min-width: 860px;
+    min-height: 580px;
+    background: Theme.bg;
+    default-font-family: "Rubik";
+    default-font-size: 13px;
+
+    // Library
+    in property <[CardRow]> rows;
+    in property <[Filter]> filters;
+    in-out property <string> filter-key: "";
+    in property <int> selected-index: -1;
+    in property <string> count-text;
+    in property <string> empty-text;
+    in property <string> banner-text;
+    in property <string> notice-text;
+    in property <bool> scanning;
+    out property <int> columns: max(1, floor((grid.visible-width + 14px) / (232px + 14px)));
+    out property <length> card-width: (grid.visible-width - (columns - 1) * 14px) / columns;
+
+    // Inspector
+    in property <string> sel-title;
+    in property <string> sel-meta;
+    in property <image> sel-preview;
+    in property <bool> sel-has-preview;
+    in property <string> sel-kind;
+    in property <string> sel-kind-label;
+    in property <bool> applying;
+
+    // Playback state
+    in property <string> state;
+    in property <string> state-title;
+    in property <string> state-detail;
+    in property <string> usage;
+    in property <string> pause-label;
+    in property <bool> can-pause;
+
+    // Quick settings
+    in property <[string]> outputs;
+    in-out property <int> output-index;
+    in-out property <int> scaling-index;
+    in-out property <int> backend-index;
+    in-out property <int> fps-index;
+    in-out property <bool> sound;
+    in-out property <bool> pause-fullscreen;
+    in-out property <bool> pause-covered;
+    in-out property <bool> pause-battery;
+    in-out property <bool> autostart;
+    in property <string> renderer-note;
+
+    // Toast
+    in property <string> toast-text;
+    in property <bool> toast-error;
+    in property <bool> toast-visible;
+
+    // Settings
+    in-out property <bool> settings-open;
+    in-out property <int> settings-page;
+    in property <[string]> languages;
+    in-out property <int> language-index;
+    in-out property <bool> s-on-open;
+    in-out property <bool> s-autostart;
+    in-out property <int> s-backend;
+    in-out property <int> s-fps;
+    in-out property <int> s-scaling;
+    in-out property <bool> s-sound;
+    in-out property <bool> s-auto-mute;
+    in-out property <bool> s-fullscreen;
+    in-out property <bool> s-battery;
+    in-out property <bool> s-covered;
+    in-out property <bool> s-tracking;
+    in property <string> steam-status;
+    in property <bool> steam-configured;
+    in property <string> playtime;
+    in property <string> launch-option;
+    in property <[string]> folders;
+    in-out property <int> folder-index;
+    in property <bool> has-renderer;
+    in property <string> diagnostics;
+    in property <string> version;
+    in property <string> avatar-path;
+    in property <image> avatar;
+    in property <bool> has-avatar;
+    in property <bool> login-busy;
+    in property <string> login-command;
+
+    callback search-changed(string);
+    callback filter-selected(string);
+    callback card-clicked(int);
+    callback card-activated(int);
+    callback columns-changed(int);
+    callback apply();
+    callback toggle-pause();
+    callback stop();
+    callback refresh();
+    callback open-steam(string);
+    callback add-file();
+    callback add-folder();
+    callback quick-changed();
+    callback open-settings(int);
+    callback save-settings();
+    callback copy-launch-option();
+    callback check-steam();
+    callback remove-folder(int);
+    callback choose-assets();
+    callback install-renderer();
+    callback open-logs();
+    callback choose-avatar();
+    callback prepare-login();
+    callback login-preview();
+    callback login-apply();
+    callback dismiss-toast();
+
+    changed columns => { root.columns-changed(root.columns); }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.settings-open) {
+                root.settings-open = false;
+                return accept;
+            }
+            if (event.modifiers.control && event.text == "f") {
+                search.focus();
+                return accept;
+            }
+            if (event.text == Key.Return && !root.settings-open) {
+                root.apply();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding: 18px;
+            spacing: 14px;
+
+            // Header
+            HorizontalLayout {
+                spacing: 12px;
+                height: 44px;
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 12px;
+                    background: Theme.accent-gradient;
+                    Icon { glyph: "\u{eb3b}"; color: Theme.on-accent; font-size: 24px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 0px;
+                    Text { text: "Ninetales Wallpapers"; color: Theme.text; font-size: 17px; font-weight: 700; }
+                    Text { text: T.tr("Tu escritorio, en movimiento"); color: Theme.text-3; font-size: 11px; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 340px;
+                    border-radius: 12px;
+                    background: Theme.surface-2;
+                    border-width: 1px;
+                    border-color: search.has-focus ? Theme.ice : Theme.border;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Icon { glyph: "\u{e8b6}"; font-size: 19px; color: search.has-focus ? Theme.ice : Theme.text-3; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            search := TextInput {
+                                width: 100%;
+                                vertical-alignment: center;
+                                color: Theme.text;
+                                font-size: 13px;
+                                selection-background-color: #9ad9ff55;
+                                single-line: true;
+                                edited => { root.search-changed(self.text); }
+                            }
+                            if search.text == "": Text {
+                                width: 100%;
+                                text: T.tr("Buscar un fondo");
+                                color: Theme.text-3;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if search.text != "": Icon {
+                            glyph: "\u{e5cd}";
+                            font-size: 17px;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    search.text = "";
+                                    root.search-changed("");
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton { glyph: "\u{ea12}"; label: "Workshop"; clicked => { root.open-steam("workshop"); } }
+                IconButton { glyph: "\u{f090}"; label: T.tr("Descargas"); clicked => { root.open-steam("downloads"); } }
+                add-button := IconButton {
+                    glyph: "\u{e145}";
+                    label: T.tr("Añadir");
+                    clicked => { add-menu.show(); }
+                }
+                IconButton { glyph: "\u{e5d5}"; enabled: !root.scanning; clicked => { root.refresh(); } }
+                IconButton { glyph: "\u{e8b8}"; clicked => { root.open-settings(0); } }
+            }
+
+            HorizontalLayout {
+                spacing: 18px;
+                vertical-stretch: 1;
+
+                // Library
+                VerticalLayout {
+                    spacing: 12px;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 34px;
+                        for filter in root.filters: Chip {
+                            text: filter.label;
+                            glyph: filter.glyph;
+                            count: filter.count;
+                            active: filter.key == root.filter-key;
+                            clicked => {
+                                root.filter-key = filter.key;
+                                root.filter-selected(filter.key);
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.scanning: Spinner { indeterminate: true; width: 20px; height: 20px; y: 7px; }
+                        Text { text: root.count-text; color: Theme.text-3; font-size: 12px; vertical-alignment: center; }
+                    }
+                    if root.banner-text != "": Rectangle {
+                        border-radius: Theme.radius-small;
+                        background: #9ad9ff1f;
+                        border-width: 1px;
+                        border-color: #9ad9ff40;
+                        HorizontalLayout {
+                            padding: 10px;
+                            padding-left: 14px;
+                            spacing: 12px;
+                            Icon { glyph: "\u{e2c4}"; color: Theme.ice; }
+                            Text { text: root.banner-text; color: Theme.text; font-size: 12px; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                            IconButton { label: T.tr("Abrir descargas"); glyph: "\u{e89e}"; clicked => { root.open-steam("downloads"); } }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        grid := ListView {
+                            width: 100%;
+                            height: 100%;
+                            for row in root.rows: HorizontalLayout {
+                                spacing: 14px;
+                                padding-bottom: 14px;
+                                alignment: start;
+                                for card in row.cards: CardView {
+                                    width: root.card-width;
+                                    card: card;
+                                    selected: card.index == root.selected-index;
+                                    clicked => { root.card-clicked(card.index); }
+                                    activated => { root.card-activated(card.index); }
+                                }
+                            }
+                        }
+                        if root.rows.length == 0: VerticalLayout {
+                            alignment: center;
+                            spacing: 10px;
+                            Icon { glyph: root.scanning ? "\u{e8b6}" : "\u{e3f4}"; font-size: 54px; color: Theme.raised; }
+                            Text {
+                                text: root.empty-text;
+                                color: Theme.text-2;
+                                font-size: 14px;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // Inspector
+                Panel {
+                    width: 340px;
+                    ScrollView {
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 14px;
+                            Rectangle {
+                                height: (340px - 32px) * 9 / 16;
+                                border-radius: 12px;
+                                clip: true;
+                                background: Theme.bg;
+                                if root.sel-has-preview: Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: root.sel-preview;
+                                    image-fit: cover;
+                                }
+                                if !root.sel-has-preview: Icon { glyph: "\u{e1bc}"; font-size: 48px; color: Theme.raised; }
+                                if root.sel-kind != "": KindBadge { x: 10px; y: 10px; kind: root.sel-kind; label: root.sel-kind-label; }
+                            }
+                            VerticalLayout {
+                                spacing: 4px;
+                                Text { text: root.sel-title; color: Theme.text; font-size: 19px; font-weight: 700; wrap: word-wrap; }
+                                Text { text: root.sel-meta; color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                            }
+                            PrimaryButton {
+                                text: root.applying ? T.tr("Aplicando…") : T.tr("Aplicar fondo");
+                                glyph: "\u{e5ca}";
+                                enabled: root.selected-index >= 0;
+                                busy: root.applying;
+                                clicked => { root.apply(); }
+                            }
+                            StatusCard {
+                                state: root.state;
+                                title: root.state-title;
+                                detail: root.state-detail;
+                                usage: root.usage;
+                                pause-label: root.pause-label;
+                                can-pause: root.can-pause;
+                                toggle-pause => { root.toggle-pause(); }
+                                stop => { root.stop(); }
+                            }
+                            FieldLabel { text: T.tr("Pantalla"); }
+                            ComboBox {
+                                model: root.outputs;
+                                current-index <=> root.output-index;
+                                selected => { root.quick-changed(); }
+                            }
+                            FieldLabel { text: T.tr("Cómo encaja"); }
+                            Segmented {
+                                options: [T.tr("Rellenar"), T.tr("Ajustar"), T.tr("Estirar")];
+                                current <=> root.scaling-index;
+                                changed => { root.quick-changed(); }
+                            }
+                            FieldLabel { text: T.tr("Motor"); }
+                            ComboBox {
+                                model: [T.tr("Nativo · sin horas de Steam"), T.tr("Oficial · Proton (experimental)")];
+                                current-index <=> root.backend-index;
+                                selected => { root.quick-changed(); }
+                            }
+                            if root.renderer-note != "": Text { text: root.renderer-note; color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
+                            FieldLabel { text: T.tr("Fluidez de las escenas"); }
+                            Segmented {
+                                options: ["15", "24", "30", "60"];
+                                current <=> root.fps-index;
+                                changed => { root.quick-changed(); }
+                            }
+                            Toggle { text: T.tr("Sonido"); checked <=> root.sound; toggled => { root.quick-changed(); } }
+                            Toggle {
+                                text: T.tr("Pausar con ventanas encima");
+                                hint: T.tr("Ahorra GPU cuando las ventanas tapan el fondo");
+                                checked <=> root.pause-covered;
+                                toggled => { root.quick-changed(); }
+                            }
+                            Toggle { text: T.tr("Pausar a pantalla completa"); checked <=> root.pause-fullscreen; toggled => { root.quick-changed(); } }
+                            Toggle { text: T.tr("Ahorrar batería"); checked <=> root.pause-battery; toggled => { root.quick-changed(); } }
+                            Toggle { text: T.tr("Recordar al iniciar"); checked <=> root.autostart; toggled => { root.quick-changed(); } }
+                            if root.notice-text != "": Text { text: root.notice-text; color: Theme.warning; font-size: 11px; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+        }
+
+        add-menu := PopupWindow {
+            x: add-button.absolute-position.x - root.absolute-position.x;
+            y: add-button.absolute-position.y - root.absolute-position.y + add-button.height + 6px;
+            width: 250px;
+            Rectangle {
+                background: Theme.raised;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.border-strong;
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+                    NavItem { glyph: "\u{e3f4}"; text: T.tr("Archivo de vídeo o imagen…"); clicked => { root.add-file(); } }
+                    NavItem { glyph: "\u{e2c7}"; text: T.tr("Carpeta de fondos…"); clicked => { root.add-folder(); } }
+                }
+            }
+        }
+
+        // Settings overlay
+        if root.settings-open: Rectangle {
+            background: #06050bcc;
+            TouchArea { }
+            Panel {
+                width: min(parent.width - 60px, 900px);
+                height: min(parent.height - 60px, 660px);
+                HorizontalLayout {
+                    Rectangle {
+                        width: 220px;
+                        background: Theme.surface-2;
+                        border-radius: 18px;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 4px;
+                            Text { text: T.tr("Ajustes"); color: Theme.text; font-size: 20px; font-weight: 700; }
+                            Rectangle { height: 10px; }
+                            NavItem { glyph: "\u{e8b8}"; text: T.tr("General"); active: root.settings-page == 0; clicked => { root.settings-page = 0; } }
+                            NavItem { glyph: "\u{e037}"; text: T.tr("Reproducción"); active: root.settings-page == 1; clicked => { root.settings-page = 1; } }
+                            NavItem { glyph: "\u{e7fd}"; text: T.tr("Inicio de sesión"); active: root.settings-page == 2; clicked => { root.settings-page = 2; } }
+                            NavItem { glyph: "\u{ea12}"; text: "Steam"; active: root.settings-page == 3; clicked => { root.settings-page = 3; } }
+                            NavItem { glyph: "\u{e2c7}"; text: T.tr("Biblioteca"); active: root.settings-page == 4; clicked => { root.settings-page = 4; } }
+                            NavItem { glyph: "\u{e868}"; text: T.tr("Diagnóstico"); active: root.settings-page == 5; clicked => { root.settings-page = 5; } }
+                            NavItem { glyph: "\u{e88e}"; text: T.tr("Acerca de"); active: root.settings-page == 6; clicked => { root.settings-page = 6; } }
+                            Rectangle { vertical-stretch: 1; }
+                            Text { text: root.version; color: Theme.text-3; font-size: 11px; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                padding: 22px;
+                                spacing: 14px;
+                                alignment: start;
+
+                                if root.settings-page == 0: SettingsGroup {
+                                    SectionTitle { text: T.tr("General"); }
+                                    FieldLabel { text: T.tr("Idioma"); }
+                                    ComboBox { model: root.languages; current-index <=> root.language-index; }
+                                    Toggle { text: T.tr("Iniciar el fondo al abrir la app"); checked <=> root.s-on-open; }
+                                    Toggle { text: T.tr("Recordar al iniciar"); checked <=> root.s-autostart; }
+                                }
+
+                                if root.settings-page == 1: SettingsGroup {
+                                    SectionTitle { text: T.tr("Reproducción"); }
+                                    FieldLabel { text: T.tr("Motor"); }
+                                    ComboBox {
+                                        model: [T.tr("Nativo · sin horas de Steam"), T.tr("Oficial · Proton (experimental)")];
+                                        current-index <=> root.s-backend;
+                                    }
+                                    FieldLabel { text: T.tr("Fluidez de las escenas"); }
+                                    Segmented { options: ["15 FPS", "24 FPS", "30 FPS", "60 FPS"]; current <=> root.s-fps; }
+                                    FieldLabel { text: T.tr("Cómo encaja"); }
+                                    Segmented {
+                                        options: [T.tr("Rellenar la pantalla"), T.tr("Ajustar sin recortar"), T.tr("Estirar")];
+                                        current <=> root.s-scaling;
+                                    }
+                                    Toggle { text: T.tr("Sonido"); checked <=> root.s-sound; }
+                                    Toggle { text: T.tr("Silenciar el fondo mientras otras aplicaciones reproducen audio"); checked <=> root.s-auto-mute; }
+                                }
+                                if root.settings-page == 1: SettingsGroup {
+                                    SectionTitle { text: T.tr("Ahorro de energía"); }
+                                    Toggle {
+                                        text: T.tr("Pausar con ventanas encima");
+                                        hint: T.tr("Ahorra GPU cuando las ventanas tapan el fondo");
+                                        checked <=> root.s-covered;
+                                    }
+                                    Toggle { text: T.tr("Pausar a pantalla completa"); hint: T.tr("También con ventanas maximizadas"); checked <=> root.s-fullscreen; }
+                                    Toggle { text: T.tr("Ahorrar batería"); checked <=> root.s-battery; }
+                                }
+
+                                if root.settings-page == 2: SettingsGroup {
+                                    SectionTitle { text: T.tr("Tu fondo y tu foto, también al entrar"); }
+                                    Text {
+                                        text: T.tr("Elige un fondo en la biblioteca y prepara tu pantalla de bienvenida. Los vídeos y GIF se animan sin sonido; las escenas usan su vista previa.");
+                                        color: Theme.text-2;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        Rectangle {
+                                            width: 72px;
+                                            height: 72px;
+                                            border-radius: 36px;
+                                            clip: true;
+                                            background: Theme.raised;
+                                            if root.has-avatar: Image { width: 100%; height: 100%; source: root.avatar; image-fit: cover; }
+                                            if !root.has-avatar: Icon { glyph: "\u{e7fd}"; font-size: 36px; }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 6px;
+                                            FieldLabel { text: T.tr("Foto de perfil"); }
+                                            Text { text: root.avatar-path; color: Theme.text-2; font-size: 12px; overflow: elide; }
+                                            IconButton { glyph: "\u{e2c8}"; label: T.tr("Elegir foto…"); clicked => { root.choose-avatar(); } }
+                                        }
+                                    }
+                                    PrimaryButton {
+                                        text: T.tr("Usar el fondo seleccionado al iniciar sesión");
+                                        glyph: "\u{e897}";
+                                        busy: root.login-busy;
+                                        clicked => { root.prepare-login(); }
+                                    }
+                                    Text { text: T.tr("Aplicar el diseño requiere tu contraseña de administrador. La sesión actual continúa abierta."); color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
+                                }
+                                if root.settings-page == 2 && root.login-command != "": SettingsGroup {
+                                    SectionTitle { text: T.tr("Tu pantalla de bienvenida"); }
+                                    Text { text: T.tr("El diseño está preparado. Puedes probarlo antes de aplicarlo."); color: Theme.text-2; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        IconButton { glyph: "\u{e8f4}"; label: T.tr("Vista previa"); clicked => { root.login-preview(); } }
+                                        IconButton { glyph: "\u{e897}"; label: T.tr("Aplicar al inicio de sesión"); clicked => { root.login-apply(); } }
+                                    }
+                                    LineEdit { text: root.login-command; read-only: true; }
+                                    Text { text: T.tr("El fondo y la foto se copiarán al tema de bienvenida. El diseño anterior se guarda para poder restaurarlo."); color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
+                                }
+
+                                if root.settings-page == 3: SettingsGroup {
+                                    SectionTitle { text: "Steam"; }
+                                    Toggle { text: T.tr("Iniciar mediante Steam"); checked <=> root.s-tracking; }
+                                    Text { text: T.tr("Steam registra el uso cuando inicia el motor oficial. Abrir el .exe directamente no garantiza el recuento de horas."); color: Theme.text-2; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Icon { glyph: root.steam-configured ? "\u{e86c}" : "\u{e000}"; color: root.steam-configured ? Theme.success : Theme.warning; }
+                                        Text { text: root.steam-status; color: Theme.text; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                                    }
+                                    Text { text: root.playtime; color: Theme.text-3; font-size: 12px; wrap: word-wrap; }
+                                    Text { text: T.tr("1. Copia esta opción. 2. En Steam, abre Propiedades de Wallpaper Engine. 3. Pégala en Opciones de lanzamiento. 4. Detén Wallpaper Engine y aplica el fondo desde esta app."); color: Theme.text-2; wrap: word-wrap; }
+                                    LineEdit { text: root.launch-option; read-only: true; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        IconButton { glyph: "\u{e14d}"; label: T.tr("Copiar opción de lanzamiento"); clicked => { root.copy-launch-option(); } }
+                                        IconButton { glyph: "\u{e89e}"; label: T.tr("Abrir propiedades en Steam"); clicked => { root.open-steam("properties"); } }
+                                    }
+                                    IconButton { glyph: "\u{e8e8}"; label: T.tr("Comprobar integración"); clicked => { root.check-steam(); } }
+                                }
+
+                                if root.settings-page == 4: SettingsGroup {
+                                    SectionTitle { text: T.tr("Carpetas añadidas"); }
+                                    if root.folders.length == 0: Text { text: T.tr("Todavía no has añadido carpetas."); color: Theme.text-3; }
+                                    for folder[i] in root.folders: HorizontalLayout {
+                                        spacing: 8px;
+                                        Icon { glyph: "\u{e2c7}"; font-size: 18px; }
+                                        Text { text: folder; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                        IconButton { glyph: "\u{e872}"; clicked => { root.remove-folder(i); } }
+                                    }
+                                    Text { text: T.tr("La carpeta se quitará de la biblioteca; sus archivos se conservan."); color: Theme.text-3; font-size: 11px; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        IconButton { glyph: "\u{e2cc}"; label: T.tr("Carpeta de fondos…"); clicked => { root.add-folder(); } }
+                                        IconButton { glyph: "\u{e2c8}"; label: T.tr("Carpeta de Wallpaper Engine…"); clicked => { root.choose-assets(); } }
+                                    }
+                                    if !root.has-renderer: IconButton { glyph: "\u{f090}"; label: T.tr("Instalar motor de escenas…"); clicked => { root.install-renderer(); } }
+                                }
+
+                                if root.settings-page == 5: SettingsGroup {
+                                    SectionTitle { text: T.tr("Diagnóstico"); }
+                                    TextEdit { text: root.diagnostics; read-only: true; height: 330px; font-size: 11px; wrap: word-wrap; }
+                                    IconButton { glyph: "\u{e2c8}"; label: T.tr("Abrir registros"); clicked => { root.open-logs(); } }
+                                }
+
+                                if root.settings-page == 6: SettingsGroup {
+                                    SectionTitle { text: "Ninetales Wallpapers"; }
+                                    Text { text: root.version; color: Theme.text-2; }
+                                    Text { text: T.tr("Creado y mantenido por IagoRV01. Proyecto independiente de Wallpaper Engine, Valve, Hyprland y Caelestia."); color: Theme.text-2; wrap: word-wrap; }
+                                    AboutSlint { height: 150px; }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            alignment: end;
+                            IconButton { label: T.tr("Cancelar"); glyph: "\u{e5cd}"; clicked => { root.settings-open = false; } }
+                            PrimaryButton { width: 160px; text: T.tr("Guardar"); glyph: "\u{e161}"; clicked => { root.save-settings(); } }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Toast
+        if root.toast-visible: Rectangle {
+            y: parent.height - self.height - 24px;
+            x: (parent.width - self.width) / 2;
+            width: min(parent.width - 80px, 640px);
+            height: toast-layout.preferred-height;
+            border-radius: 14px;
+            background: root.toast-error ? #3a1d29 : Theme.raised;
+            border-width: 1px;
+            border-color: root.toast-error ? #ff8f8f66 : Theme.border-strong;
+            toast-layout := HorizontalLayout {
+                padding: 14px;
+                spacing: 10px;
+                Icon { glyph: root.toast-error ? "\u{e000}" : "\u{e88e}"; color: root.toast-error ? Theme.danger : Theme.ice; }
+                Text { text: root.toast-text; color: Theme.text; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                IconButton { glyph: "\u{e5cd}"; clicked => { root.dismiss-toast(); } }
+            }
+        }
+    }
+}
